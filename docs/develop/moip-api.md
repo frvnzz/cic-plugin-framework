@@ -30,7 +30,7 @@ sequenceDiagram
     alt response
         S-->>C: OpType 0C with ECU, tester, positive reply<br/>... 06 F7 0050 0C 00 | 12 F7 5A 80 ...
     else MOST error (0F or 09)
-        S-->>C: code and info<br/>... 06 F7 0050 0F | 04 02
+        S-->>C: code and info<br/>... 06 F7 0050 0F 00 | 04 02
         Note over C: closes the session
     end
 ```
@@ -310,7 +310,7 @@ All frames start with a big-endian 16-bit total length (including the length fie
 | client to server | `len 02DB 0000 06 <tester> 0050 00 00 | <tester> <ecu> <service...>` | request: FktID `0050`, OpType `00` Start |
 | server to client | `... 06 <tester> 0050 0C 00 | <ecu> <tester> <reply...>` | response, OpType `0C` (or `0D`) |
 | server to client | `... 06 <tester> 0050 0B 00` or `0A` | processing: accepted, still working |
-| server to client | `... 06 <tester> 0050 0F | <code> <info>` | MOST error |
+| server to client | `... 06 <tester> 0050 0F 00 | <code> <info>` | MOST error |
 | server to client | `... 06 <tester> 0050 09 ... | <code> <info>` | MOST error (at offset 14) |
 
 Request layout, byte by byte (the example is `1A 80` to ECU `12` from tester `F7`):

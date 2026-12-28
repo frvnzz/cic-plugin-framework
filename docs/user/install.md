@@ -33,7 +33,7 @@ flowchart TB
 
     stick(["Stick inserted"])
     logs["<b>Export logs</b><br/>to CFWLOGS/ on the stick"]
-    mode{"Option file in CFW/?"}
+    mode{"logs_only or uninstall in CFW/?"}
     remove["<b>Remove CFW</b><br/>apps stay unless uninstall_apps is there too"]
     hdd["<b>HDD</b><br/>copy and check the changed files"]
     flash["<b>Flash</b><br/>if CFW differs: back up to CFWBACKUP/, then write"]
@@ -44,13 +44,16 @@ flowchart TB
     stop(["Error on screen, flash unchanged"])
 
     stick --> logs --> mode
-    mode -->|none| hdd --> flash --> apps --> changed
+    mode -->|neither| hdd --> flash --> apps --> changed
     mode -->|uninstall| remove --> changed
     mode -->|logs_only| same
-    flash -.->|no space or no backup| stop
+    hdd -.->|copy failed| stop
+    flash -.->|cannot start writing| stop
     changed -->|yes| reboot
     changed -->|no| same
 ```
+
+An error after the writing has started also stops the installer without a reboot: see [troubleshooting](#troubleshooting).
 
 ### What the installer does
 
