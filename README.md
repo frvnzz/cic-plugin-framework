@@ -40,7 +40,60 @@ Details: [installing CFW](docs/user/install.md) · [using CFW](docs/user/using-c
 
 ## How it works
 
-<p align="center"><img src="docs/images/architecture.svg" width="95%" alt="CFW architecture"></p>
+```mermaid
+flowchart TB
+    accTitle: CFW architecture
+    accDescr: The USB stick installs a small bootstrap in flash and everything else on the HDD. HmiMain loads the bootstrap from flash, and the bootstrap loads the runtime from the HDD. The runtime loads native modules inside HmiMain and starts isolated and exec apps as separate processes. These apps share one diagnosis service, which talks to the control units of the car.
+
+    usb["<b>USB stick (FAT32)</b><br/>installer, CFW, apps"]
+
+    subgraph flash["Flash (EFS_RO, under 16 KiB)"]
+        direction LR
+        cfw["<b>CFW.so, CFW.xml</b><br/>CFW in Settings,<br/>works without HDD"]
+        entries["<b>R00..R15</b><br/>manifests, one BMW<br/>menu entry per app"]
+        cfw ~~~ entries
+    end
+
+    subgraph hdd["HDD (/mnt/hbdebug/cicfw)"]
+        direction LR
+        files["<b>CFW files</b><br/>runtime, graphics,<br/>XML of the entries"]
+        apps["<b>Apps and data</b><br/>survive CFW<br/>upgrades"]
+        files ~~~ apps
+    end
+
+    subgraph hmi["HmiMain (HMI thread)"]
+        direction LR
+        bootstrap["<b>Bootstrap</b><br/>CFW.so: factory,<br/>trampolines, loader"]
+        runtime["<b>Runtime</b><br/>runtime.so: menu,<br/>catalog, installer, log"]
+        native["<b>Native modules</b><br/>trusted code only: a<br/>crash ends HmiMain"]
+        bootstrap -->|on demand| runtime -->|dlopen| native
+    end
+
+    subgraph own["Own processes: a crash does not affect HmiMain"]
+        direction LR
+        isolated["<b>Isolated apps</b><br/>app.so in cicfw-app"]
+        exec["<b>Exec apps</b><br/>LVGL, services"]
+        isolated ~~~ exec
+    end
+
+    diagd["<b>Diagnosis service</b><br/>cfwdiagd, one session<br/>for all apps"]
+    ecus(["Control units"])
+
+    usb --> flash & hdd
+    flash -->|CFW.so| hmi
+    hdd -->|runtime.so, native apps| hmi
+    hmi -->|runtime starts| own
+    own -->|requests| diagd
+    diagd <-->|MOIP| ecus
+
+    click entries href "https://github.com/josemalm32/cic-plugin-framework/blob/main/docs/develop/menu-entries.md" "BMW menu entries" _blank
+    click native href "https://github.com/josemalm32/cic-plugin-framework/blob/main/docs/develop/plugins.md" "Writing a plugin" _blank
+    click isolated href "https://github.com/josemalm32/cic-plugin-framework/blob/main/docs/develop/apps.md" "Isolated apps" _blank
+    click diagd href "https://github.com/josemalm32/cic-plugin-framework/blob/main/docs/develop/moip-api.md#shared-service" "Shared diagnosis service" _blank
+
+    classDef core stroke:#d98a00,stroke-width:3px
+    class runtime core
+```
 
 | Part | Where | Role |
 |---|---|---|
