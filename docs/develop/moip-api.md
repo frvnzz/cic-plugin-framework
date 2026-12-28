@@ -240,7 +240,8 @@ for (;;) {
 ```
 
 `receive` consumes processing notifications silently and returns `-1` on a MOST error frame. After `-1` read
-`moip.most_error` and `moip.most_info` (cleared by the next `send`), then close and reopen.
+`moip.most_error` and `moip.most_info` (cleared by the next `send`). If `most_error` is set, only that request failed and the
+session is still usable. Otherwise close and reopen.
 
 ## Allowlist
 
