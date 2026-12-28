@@ -4,7 +4,36 @@ Query the car's ECUs from code running **inside the CIC**, through the head unit
 `127.0.0.1:10200`. No HSFZ, no cable, no ENET gateway, no laptop. Header: [`include/cicfw/diag.h`](../../include/cicfw/diag.h).
 Implementation: [`src/diag/moip.c`](../../src/diag/moip.c). Command-line tool: [`moipq`](#moipq-command-line-tool).
 
-<p align="center"><img src="../images/moip-session.svg" width="95%" alt="Sequence of a MOIP diagnosis session"></p>
+```mermaid
+sequenceDiagram
+    accTitle: MOIP diagnosis session
+    accDescr: The client offers its version and reports ready. The server answers with its version, the registry and the network status. Once the registry is there and the network is on, the client registers the diagnosis model and waits two seconds. Then it sends a request and gets processing notices, a response or a MOST error.
+
+    participant C as Client (your thread)
+    participant S as MOIP server<br/>127.0.0.1:10200
+
+    Note over C,S: cicfw_moip_open
+    C->>S: version offer 1.2<br/>0008 06DB 0001 0002
+    C->>S: DevDeviceRegReady<br/>0004 0109
+    S-->>C: server version 1.x<br/>0008 06DB 0001 0002
+    S-->>C: registry snapshot, lists 06/F7<br/>FB 02, FktID 0A01, op 0C
+    S-->>C: network status 04 = on<br/>0004 0304
+    Note over C: waits for both
+    C->>S: REG_MODEL 06/F7<br/>0008 0100 0506 F7 00
+    Note over C: waits 2 s, session open
+
+    Note over C,S: cicfw_diag_query
+    C->>S: request, KWP 1A 80 to ECU 12<br/>len 02DB 0000 06 F7 0050 00 00 | F7 12 1A 80
+    opt still working, consumed silently
+        S-->>C: processing<br/>... 06 F7 0050 0B 00
+    end
+    alt response
+        S-->>C: OpType 0C with ECU, tester, positive reply<br/>... 06 F7 0050 0C 00 | 12 F7 5A 80 ...
+    else MOST error (0F or 09)
+        S-->>C: code and info<br/>... 06 F7 0050 0F | 04 02
+        Note over C: closes the session
+    end
+```
 
 **Allowlist only.** Reads plus clear-all-DTC reach the wire; everything else is refused before the socket is
 touched (see [Allowlist](#allowlist)).
