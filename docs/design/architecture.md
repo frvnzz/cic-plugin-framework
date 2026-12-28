@@ -3,46 +3,46 @@
 ```mermaid
 flowchart TB
     accTitle: CFW architecture
-    accDescr: The USB stick installs a small bootstrap in flash and everything else on the HDD. HmiMain loads the bootstrap from flash, and the bootstrap loads the runtime from the HDD. The runtime loads native modules inside HmiMain and starts isolated and exec apps as separate processes. These apps share one diagnosis service, which talks to the control units of the car.
+    accDescr: The USB stick installs a small bootstrap and the menu manifests in flash, and the rest on the HDD. HmiMain loads the bootstrap from flash, and the bootstrap loads the runtime from the HDD. The runtime loads native modules inside HmiMain and starts isolated and exec apps as separate processes. A native module can start a renderer of its own. The apps share one diagnosis service, which talks to the control units of the car.
 
     usb["<b>USB stick (FAT32)</b><br/>installer, CFW, apps"]
 
-    subgraph flash["Flash (EFS_RO, under 16 KiB)"]
+    subgraph flash["Flash (EFS_RO)"]
         direction LR
-        cfw["<b>CFW.so, CFW.xml</b><br/>CFW in Settings,<br/>works without HDD"]
-        entries["<b>R00..R15</b><br/>manifests, one BMW<br/>menu entry per app"]
+        cfw["<b>CFW</b><br/>under 16 KiB, in Settings even without HDD"]
+        entries["<b>R00..R15</b><br/>one BMW menu entry per app"]
         cfw ~~~ entries
     end
 
     subgraph hdd["HDD (/mnt/hbdebug/cicfw)"]
         direction LR
-        files["<b>CFW files</b><br/>runtime, graphics,<br/>XML of the entries"]
-        apps["<b>Apps and data</b><br/>survive CFW<br/>upgrades"]
+        files["<b>CFW files</b><br/>runtime, graphics, XML of the entries"]
+        apps["<b>Apps and data</b><br/>survive CFW upgrades"]
         files ~~~ apps
     end
 
     subgraph hmi["HmiMain (HMI thread)"]
         direction LR
-        bootstrap["<b>Bootstrap</b><br/>CFW.so: factory,<br/>trampolines, loader"]
-        runtime["<b>Runtime</b><br/>runtime.so: menu,<br/>catalog, installer, log"]
-        native["<b>Native modules</b><br/>trusted code only: a<br/>crash ends HmiMain"]
+        bootstrap["<b>Bootstrap</b><br/>factory, trampolines, loader"]
+        runtime["<b>Runtime</b><br/>menu, catalog, installer, log"]
+        native["<b>Native modules</b><br/>trusted code only: a crash ends HmiMain"]
         bootstrap -->|on demand| runtime -->|dlopen| native
     end
 
     subgraph own["Own processes: a crash does not affect HmiMain"]
         direction LR
         isolated["<b>Isolated apps</b><br/>app.so in cicfw-app"]
-        exec["<b>Exec apps</b><br/>LVGL, services"]
+        exec["<b>Exec apps, renderers</b><br/>LVGL, services"]
         isolated ~~~ exec
     end
 
-    diagd["<b>Diagnosis service</b><br/>cfwdiagd, one session<br/>for all apps"]
+    diagd["<b>Diagnosis service</b><br/>cfwdiagd, one session for all apps"]
     ecus(["Control units"])
 
     usb --> flash & hdd
     flash -->|CFW.so| hmi
     hdd -->|runtime.so, native apps| hmi
-    hmi -->|runtime starts| own
+    hmi -->|starts| own
     own -->|requests| diagd
     diagd <-->|MOIP| ecus
 
@@ -56,7 +56,8 @@ flowchart TB
 ```
 
 Rules: no STL, exceptions or BMW objects cross the public C API. HMI calls stay on the HMI thread; diagnosis and blocking I/O stay
-off it. The runtime is never unloaded, and installing or removing apps runs in a separate process (`pkg.sh`).
+off it. The runtime is never unloaded, and installing or removing apps runs in a separate process (`pkg.sh`). Files on the
+HDD: [HDD layout](../develop/plugins.md#hdd-layout).
 
 ## Why two layers
 
